@@ -1,0 +1,6 @@
+{
+  "name": "FinDesk",
+  "description": "Role-based internal financial operations portal for Admin, Marketing, Finance, and Operations teams.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -37,12 +37,21 @@ export async function handler(event) {        // the function Lambda calls
 const db = await getDb();
 const user = await db.collection("users").findOne(
   { email: email.trim().toLowerCase() },
-  { projection: { _id: 0, id: 1, name: 1, role: 1, passwordHash: 1 } }
+ {
+  projection: {
+    _id: 0,
+    id: 1,
+    name: 1,
+    role: 1,
+    passwordHash: 1,
+    status: 1
+  }
+}
 );    
 
     const matches = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
 
-    if (!user || !matches) {
+    if (!user || !matches || user.status === "inactive") {
       return unauthorized("Invalid email or password."); // SAME message: never reveal which was wrong
     }
 

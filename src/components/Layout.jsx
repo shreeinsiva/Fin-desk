@@ -13,8 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { getRemainingMs } from '../utils/authStorage.js';
-import { formatSessionRemaining } from '../utils/formatters.js';
 import { getNavItemsForRole, ROLE_LABELS } from '../utils/roles.js';
 import CommandPalette from './CommandPalette.jsx';
 
@@ -51,19 +49,6 @@ export default function Layout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [remainingText, setRemainingText] = useState(() =>
-    session ? formatSessionRemaining(getRemainingMs(session.expiresAt)) : ''
-  );
-
-  useEffect(() => {
-    if (!session) return undefined;
-    const update = () => {
-      setRemainingText(formatSessionRemaining(getRemainingMs(session.expiresAt)));
-    };
-    update();
-    const interval = window.setInterval(update, 30_000);
-    return () => window.clearInterval(interval);
-  }, [session]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -127,18 +112,6 @@ export default function Layout({
 
         <div className="flex-1 overflow-y-auto">{renderNavLinks()}</div>
 
-        <div className="border-t border-white/10 px-5 py-4 space-y-2">
-          <div
-            data-testid="session-countdown"
-            className="flex items-center gap-2 text-xs text-emerald-100/80 font-mono tabular-nums"
-          >
-            <Clock className="h-3.5 w-3.5 text-emerald-300 shrink-0" aria-hidden="true" />
-            <span>Session · {remainingText}</span>
-          </div>
-          <p className="text-xs text-emerald-100/50">
-            Auto-logout at 24h expiry
-          </p>
-        </div>
       </aside>
 
       {mobileMenuOpen && (
@@ -180,9 +153,9 @@ export default function Layout({
               <p className="text-sm font-medium text-white truncate">
                 {session.name}
               </p>
-              <p className="text-xs text-emerald-100/70 font-mono tabular-nums">
-                {ROLE_LABELS[session.role]} · {remainingText}
-              </p>
+             <p className="text-xs text-emerald-100/70">
+  {ROLE_LABELS[session.role]}
+</p>
             </div>
           </aside>
         </div>

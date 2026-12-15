@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  exportAdminLoans,
   getAdminLoans,
   getAdminSummary,
   updateLoanStatus,
 } from '../../api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useServerTable } from '../../hooks/useServerTable.js';
-import { buildCsvContent, downloadCsvFile } from '../../utils/csvExport.js';
+import { downloadCsvFile } from '../../utils/csvExport.js';
 import {
   formatCompactCurrency,
   formatCount,
@@ -43,6 +44,7 @@ export default function LoansTable() {
   const [selectedLoan, setSelectedLoan] = useState(null);
   const [reviewNote, setReviewNote] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const loadSummary = useCallback(() => {
     const controller = new AbortController();
@@ -126,17 +128,23 @@ export default function LoansTable() {
     }
   };
 
-  const handleExportCsv = () => {
-    const csv = buildCsvContent(table.rows, [
-      { header: 'Loan ID', getValue: (r) => r.loanId },
-      { header: 'Borrower Name', getValue: (r) => r.borrowerName },
-      { header: 'Amount (INR)', getValue: (r) => r.amount },
-      { header: 'Status', getValue: (r) => r.status },
-      { header: 'Source', getValue: (r) => r.source },
-      { header: 'Date', getValue: (r) => r.date },
-    ]);
-    downloadCsvFile(`findesk-loans-page-${table.page}.csv`, csv);
-    notify(`Exported ${table.rows.length} loan records to CSV`);
+  const handleExportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const csv = await exportAdminLoans({
+        search: table.searchInput,
+        status: statusFilter,
+        sortBy: table.sortBy || 'date',
+        sortOrder: table.sortBy ? table.sortOrder : 'desc',
+      });
+      downloadCsvFile('findesk-loans.csv', csv);
+      notify('Loan CSV exported');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Unable to export loans', 'info');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const columns = useMemo(
@@ -232,6 +240,7 @@ export default function LoansTable() {
         sortOrder={table.sortOrder}
         onSort={table.toggleSort}
         onExportCsv={handleExportCsv}
+        exporting={exporting}
         onRowInspect={handleOpenInspect}
         inspectRowLabel={(row) => `Inspect loan ${row.loanId}`}
         toolbarSlot={filterToolbar}

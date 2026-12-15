@@ -23,7 +23,8 @@ export function buildCsvContent(rows, columns) {
 }
 
 export function downloadCsvFile(filename, csvContent) {
-  const blob = new Blob([`\uFEFF${csvContent}`], {
+  const content = csvContent.startsWith('\uFEFF') ? csvContent : `\uFEFF${csvContent}`;
+  const blob = new Blob([content], {
     type: 'text/csv;charset=utf-8;',
   });
   const url = URL.createObjectURL(blob);

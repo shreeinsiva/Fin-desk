@@ -84,12 +84,60 @@ export default function LoginPage() {
                 </span>
               </div>
 
-              <h2 className="mt-8 font-display text-xl sm:text-2xl font-semibold tracking-tight text-white leading-snug">
-                Role-scoped treasury, lending, and KYC operations.
-              </h2>
-              <p className="mt-2.5 text-sm text-emerald-100/75 leading-relaxed">
-                Every workspace enforces strict route boundaries, masked identity fields, and automatic 24-hour session expiration.
-              </p>
+             <h2 className="mt-8 font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white leading-snug">
+  A smarter way to manage financial operations.
+</h2>
+
+<p className="mt-3 text-sm text-emerald-100/75 leading-relaxed">
+  Bring lending, customer management, financial transactions, and
+  compliance together in one intelligent workspace.
+</p>
+
+<div className="mt-8 space-y-5">
+
+  <div className="flex items-start gap-3">
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300">
+      01
+    </div>
+    <div>
+      <p className="text-sm font-semibold text-white">
+        Lending & Treasury
+      </p>
+      <p className="mt-1 text-xs text-emerald-100/65">
+        Monitor loan portfolios, approvals and financial performance.
+      </p>
+    </div>
+  </div>
+
+  <div className="flex items-start gap-3">
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300">
+      02
+    </div>
+    <div>
+      <p className="text-sm font-semibold text-white">
+        Customer Engagement
+      </p>
+      <p className="mt-1 text-xs text-emerald-100/65">
+        Manage customer profiles and marketing relationships.
+      </p>
+    </div>
+  </div>
+
+  <div className="flex items-start gap-3">
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300">
+      03
+    </div>
+    <div>
+      <p className="text-sm font-semibold text-white">
+        Finance & Compliance
+      </p>
+      <p className="mt-1 text-xs text-emerald-100/65">
+        Track transactions and manage KYC verification.
+      </p>
+    </div>
+  </div>
+
+</div>
 
               {USE_MOCK && (
                 <div className="mt-7">
@@ -133,9 +181,14 @@ export default function LoginPage() {
               )}
             </div>
 
-            <div className="mt-8 pt-5 border-t border-white/10 text-xs text-emerald-100/55">
-              Bearer token authorization · Session storage only
-            </div>
+           <div className="mt-8 pt-5 border-t border-white/10">
+  <p className="text-sm font-semibold text-emerald-100/90">
+    One platform. Four specialized workspaces.
+  </p>
+  <p className="mt-1 text-xs text-emerald-100/50">
+    FinDesk · Financial Operations Platform
+  </p>
+</div>
           </aside>
 
           <section

@@ -27,6 +27,7 @@ export default function DataTable({
   sortOrder = 'asc',
   onSort,
   onExportCsv,
+  exporting = false,
   onRowInspect,
   inspectRowLabel,
   emptyTitle = 'No matching records found',
@@ -76,11 +77,11 @@ export default function DataTable({
             <button
               type="button"
               onClick={onExportCsv}
-              disabled={loading || rows.length === 0}
+              disabled={loading || exporting || rows.length === 0}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-stone-700 hover:bg-stone-50 hover:text-stone-950 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Export CSV</span>
+              <span>{exporting ? 'Exporting...' : 'Export CSV'}</span>
             </button>
           )}
         </div>

@@ -1,13 +1,16 @@
 import { loadAuthSession, isSessionExpired } from './utils/authStorage.js';
+import { buildCsvContent } from './utils/csvExport.js';
 
 /**
  * Set USE_MOCK to false once your backend server is running and VITE_API_URL is configured.
  */
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 const API_BASE_URL = (
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
-  ''
+  (typeof import.meta !== 'undefined' && import.meta.env?.DEV
+    ? 'http://localhost:4000'
+    : '')
 ).replace(/\/+$/, '');
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -319,6 +322,7 @@ async function request(path, options = {}) {
     requireAuth = true,
     signal,
     overrideToken,
+    responseType = 'json',
   } = options;
 
   const session = loadAuthSession();
@@ -332,7 +336,7 @@ async function request(path, options = {}) {
   }
 
   const headers = {
-    Accept: 'application/json',
+    Accept: responseType === 'text' ? 'text/csv' : 'application/json',
   };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -392,7 +396,7 @@ async function request(path, options = {}) {
     return null;
   }
 
-  return response.json();
+  return responseType === 'text' ? response.text() : response.json();
 }
 
 /**
@@ -606,6 +610,60 @@ export async function getAdminLoans({
 }
 
 /**
+ * GET /admin/loans/export?source=...&status=...&search=...&sortBy=...&sortOrder=...
+ */
+export async function exportAdminLoans({
+  search = '',
+  source = 'all',
+  status = 'all',
+  sortBy = 'date',
+  sortOrder = 'desc',
+} = {}) {
+  const sourceParam = source === 'live' || source === 'dummy' ? source : undefined;
+  const statusParam = status && status !== 'all' ? status : undefined;
+
+  if (USE_MOCK) {
+    assertValidSessionForMock();
+    await waitWithSignal(mockLatencyMs);
+    const { loans } = getMockDatasets();
+    const term = String(search || '').trim().slice(0, 50).toLowerCase();
+    const filtered = loans.filter((loan) => {
+      if (sourceParam && loan.source !== sourceParam) return false;
+      if (statusParam && loan.status !== statusParam) return false;
+      if (!term) return true;
+      return loan.loanId.toLowerCase().includes(term) ||
+        loan.borrowerName.toLowerCase().includes(term);
+    });
+    const sorted = sortRows(filtered, sortBy, sortOrder);
+
+    return buildCsvContent(sorted, [
+      { header: 'Loan ID', getValue: (loan) => loan.loanId },
+      { header: 'Borrower Name', getValue: (loan) => loan.borrowerName },
+      { header: 'Amount', getValue: (loan) => loan.amount },
+      { header: 'Status', getValue: (loan) => loan.status },
+      { header: 'Source', getValue: (loan) => loan.source },
+      { header: 'Date', getValue: (loan) => loan.date },
+      { header: 'Product', getValue: (loan) => loan.product },
+      { header: 'Tenure Months', getValue: (loan) => loan.tenureMonths },
+      { header: 'Interest Rate', getValue: (loan) => loan.interestRate },
+      { header: 'Review Note', getValue: (loan) => loan.reviewNote ?? '' },
+    ]);
+  }
+
+  return request('/admin/loans/export', {
+    method: 'GET',
+    query: {
+      search: search ? search.trim() : undefined,
+      source: sourceParam,
+      status: statusParam,
+      sortBy,
+      sortOrder,
+    },
+    responseType: 'text',
+  });
+}
+
+/**
  * PATCH /admin/loans/:loanId/status
  */
 export async function updateLoanStatus(loanId, { status, reviewNote = '' }) {
@@ -796,4 +854,95 @@ export async function updateKycStatus(id, { kycStatus, reviewNote = '' }) {
     method: 'PATCH',
     body: { kycStatus, reviewNote },
   });
+}
+
+
+/**
+ * GET /admin/users
+ * List employees with pagination, search and filters.
+ */
+export async function getAdminUsers({
+  page = 1,
+  limit = 10,
+  search = '',
+  role = 'all',
+  status = 'all',
+  signal,
+} = {}) {
+  return request('/admin/users', {
+    method: 'GET',
+    query: {
+      page,
+      limit,
+      search: search.trim() || undefined,
+      role: role === 'all' ? undefined : role,
+      status: status === 'all' ? undefined : status,
+    },
+    signal,
+  });
+}
+
+/**
+ * POST /admin/users
+ * Create a new employee with an initial password.
+ */
+export async function createAdminUser({ name, email, role, password }) {
+  return request('/admin/users', {
+    method: 'POST',
+    body: { name, email, role, password },
+  });
+}
+
+/**
+ * PATCH /admin/users/:id
+ * Update employee profile and role.
+ */
+export async function updateAdminUser(id, { name, email, role }) {
+  return request(`/admin/users/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { name, email, role },
+  });
+}
+
+/**
+ * PATCH /admin/users/:id/status
+ * Activate or deactivate an employee.
+ */
+export async function updateAdminUserStatus(id, { status }) {
+  return request(`/admin/users/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: { status },
+  });
+}
+
+/**
+ * DELETE /admin/users/:id
+ */
+export async function deleteAdminUser(id) {
+  return request(`/admin/users/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * GET /admin/permissions
+ */
+export async function getAdminRolePermissions({ signal } = {}) {
+  return request("/admin/permissions", {
+    method: "GET",
+    signal,
+  });
+}
+
+/**
+ * PATCH /admin/permissions/:role
+ */
+export async function updateAdminRolePermission(role, { enabled }) {
+  return request(
+    `/admin/permissions/${encodeURIComponent(role)}`,
+    {
+      method: "PATCH",
+      body: { enabled },
+    }
+  );
 }

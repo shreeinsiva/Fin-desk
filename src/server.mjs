@@ -18,6 +18,8 @@ import { handler as adminLoanStatus } from "./handlers/admin/loanstatus.mjs";
 import { handler as adminSummary } from "./handlers/admin/summary.mjs";
 import { handler as login } from "./handlers/auth/login.mjs";
 import { handler as logout } from "./handlers/auth/logout.mjs";
+import { handler as forgotPassword } from "./handlers/auth/forgotpassword.mjs";
+import { handler as resetPassword } from "./handlers/auth/resetpassword.mjs";
 import { handler as financeSummary } from "./handlers/finance/summary.mjs";
 import { handler as financeTransactions } from "./handlers/finance/transactions.mjs";
 import { handler as marketingSummary } from "./handlers/marketing/summary.mjs";
@@ -26,6 +28,7 @@ import { handler as marketingUsersExport } from "./handlers/marketing/usersexpor
 import { handler as operationsKyc } from "./handlers/operations/kyc.mjs";
 import { handler as operationsKycStatus } from "./handlers/operations/kycStatus.mjs";
 import { handler as operationsSummary } from "./handlers/operations/summary.mjs";
+import { listHandler as adminAuditLogs } from "./handlers/admin/auditlogs.mjs";
 import {
   listHandler as adminRolePermissions,
   updateHandler as adminRolePermissionUpdate
@@ -58,11 +61,16 @@ adminUserStatus,
 adminUserDelete,
 adminRolePermissions,
 adminRolePermissionUpdate,
+adminAuditLogs,
+forgotPassword,
+resetPassword,
 };
 
 const routes = [
   { method: "POST", path: "/auth/login", handler: "login" },
   { method: "POST", path: "/auth/logout", handler: "logout" },
+  { method: "POST", path: "/auth/forgot-password", handler: "forgotPassword" },
+{ method: "POST", path: "/auth/reset-password", handler: "resetPassword" },
   { method: "GET", path: "/admin/summary", handler: "adminSummary" },
   { method: "GET", path: "/admin/loans/export", handler: "adminLoansExport" },
   { method: "GET", path: "/admin/loans", handler: "adminLoans" },
@@ -120,6 +128,11 @@ const routes = [
   pattern: /^\/admin\/permissions\/([^/]+)$/,
   parameter: "role",
   handler: "adminRolePermissionUpdate",
+},
+{
+  method: "GET",
+  path: "/admin/audit-logs",
+  handler: "adminAuditLogs",
 },
 ];
 
@@ -244,6 +257,113 @@ export function createApiServer({ handlers = {} } = {}) {
   });
 }
 
+export async function handler(event) {
+  const method =
+    event.requestContext?.http?.method || event.httpMethod || "GET";
+
+  const pathname = event.rawPath || event.path || "/";
+
+  // API Gateway header names are normally lowercase.
+  const headers = Object.fromEntries(
+    Object.entries(event.headers || {}).map(([name, value]) => [
+      name.toLowerCase(),
+      value,
+    ])
+  );
+
+  // Apply the same allowed-origin policy as the local server.
+  const allowedOrigins = new Set(
+    (process.env.CORS_ORIGINS || DEFAULT_CORS_ORIGINS.join(","))
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  );
+
+  const origin = headers.origin;
+
+  const corsHeaders =
+    origin && allowedOrigins.has(origin)
+      ? {
+          Vary: "Origin",
+          "Access-Control-Allow-Origin": origin,
+          "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
+          "Access-Control-Allow-Headers": "Authorization,Content-Type",
+        }
+      : {};
+
+  const withCors = (result) => ({
+    ...result,
+    headers: { ...(result.headers || {}), ...corsHeaders },
+  });
+
+  if (origin && !allowedOrigins.has(origin)) {
+    return json(403, { message: "Origin is not allowed." });
+  }
+
+  if (method === "OPTIONS") {
+    return {
+      statusCode: 204,
+      headers: {
+        ...corsHeaders,
+        "Access-Control-Allow-Methods": "GET,POST,PATCH,DELETE,OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization,Content-Type",
+      },
+      body: "",
+    };
+  }
+
+  if (method === "GET" && pathname === "/health") {
+    return withCors(json(200, { status: "ok" }));
+  }
+
+  let match;
+
+  try {
+    match = findRoute(method, pathname);
+  } catch {
+    return withCors(
+      json(400, { message: "Invalid path parameter encoding." })
+    );
+  }
+
+  if (!match) {
+    return withCors(json(404, { message: "Route not found." }));
+  }
+
+  try {
+    let body = event.body ?? undefined;
+
+    if (event.isBase64Encoded && body) {
+      body = Buffer.from(body, "base64").toString("utf8");
+    }
+
+    if (body && Buffer.byteLength(body, "utf8") > BODY_LIMIT_BYTES) {
+      return withCors(
+        json(413, { message: "Request body is too large." })
+      );
+    }
+
+    const apiEvent = {
+      headers,
+      queryStringParameters: event.queryStringParameters || {},
+      pathParameters: match.pathParameters,
+      body,
+    };
+
+    const result = await defaultHandlers[match.route.handler](apiEvent);
+
+    return withCors(result);
+  } catch (error) {
+    console.error(
+      "Lambda request failed:",
+      error instanceof Error ? error.name : "UnknownError"
+    );
+
+    return withCors(serverError());
+  }
+}
+
+
 function startServer() {
   const host = process.env.HOST || "127.0.0.1";
   const port = Number(process.env.PORT || 4000);
@@ -253,7 +373,7 @@ function startServer() {
 
   const server = createApiServer();
   server.listen(port, host, () => {
-    console.log(`FinDesk API listening at http://${host}:${port}`);
+    console.log(`API listening at http://${host}:${port}`);
   });
 
   const shutdown = (signal) => {

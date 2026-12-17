@@ -37,7 +37,8 @@ export async function authenticate(event, allowedRoles) {
         id: 1,
         name: 1,
         role: 1,
-        status: 1
+        status: 1,
+        passwordVersion: 1
       }
     }
   );
@@ -45,6 +46,13 @@ export async function authenticate(event, allowedRoles) {
   if (!account || account.status === "inactive" || !isValidRole(account.role)) {
     return { error: unauthorized() };
   }
+  // Reject login tokens created before a password reset.
+if (
+  Number(payload.passwordVersion ?? 0) !==
+  Number(account.passwordVersion ?? 0)
+) {
+  return { error: unauthorized() };
+}
 
  if (!canAccess(account.role, allowedRoles)) {
   return { error: forbidden() };

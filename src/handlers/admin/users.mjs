@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
+import { writeAuditLog } from "../../shared/audit.mjs";
 
 import {
   ok,
@@ -43,6 +44,14 @@ function publicUser(user) {
   };
 }
 
+function auditUser(user) {
+  return {
+    name: user.name,
+    role: user.role,
+    status: user.status ?? "active",
+  };
+}
+
 function validEmail(email) {
   return (
     typeof email === "string" &&
@@ -52,8 +61,8 @@ function validEmail(email) {
 }
 
 // GET /admin/users
-export const listHandler = route(["admin"], async (event) => {
-  const list = parseListParams(event, {
+export const listHandler = route(["admin"], async (event, currentUser) => {
+    const list = parseListParams(event, {
     sortable: SORTABLE,
     defaultSortBy: "name",
     defaultSortOrder: "asc"
@@ -113,7 +122,7 @@ export const listHandler = route(["admin"], async (event) => {
 });
 
 // POST /admin/users
-export const createHandler = route(["admin"], async (event) => {
+export const createHandler = route(["admin"], async (event, currentUser) => {
   const body = readJsonBody(event);
   if (!body) return badRequest("Request body must be valid JSON.");
 
@@ -164,7 +173,15 @@ export const createHandler = route(["admin"], async (event) => {
 
   await users.insertOne(newUser);
 
-  return json(201, publicUser(newUser));
+await writeAuditLog(db, {
+  actor: currentUser,
+  action: "employee.created",
+  entityType: "employee",
+  entityId: newUser.id,
+  after: auditUser(newUser),
+});
+
+return json(201, publicUser(newUser));
 });
 
 // PATCH /admin/users/{id}
@@ -257,9 +274,21 @@ export const updateHandler = route(["admin"], async (event, currentUser) => {
 
   await users.updateOne({ id }, { $set: changes });
 
-  const updated = await users.findOne({ id });
+ const updated = await users.findOne({ id });
 
-  return ok(publicUser(updated));
+await writeAuditLog(db, {
+  actor: currentUser,
+  action:
+    body.status === "inactive"
+      ? "employee.deactivated"
+      : "employee.activated",
+  entityType: "employee",
+  entityId: id,
+  before: auditUser(existing),
+  after: auditUser(updated),
+});
+
+return ok(publicUser(updated));
 });
 
 // PATCH /admin/users/{id}/status
@@ -318,7 +347,19 @@ export const statusHandler = route(["admin"], async (event, currentUser) => {
 
   const updated = await users.findOne({ id });
 
-  return ok(publicUser(updated));
+await writeAuditLog(db, {
+  actor: currentUser,
+  action: "employee.updated",
+  entityType: "employee",
+  entityId: id,
+  before: auditUser(existing),
+  after: {
+    ...auditUser(updated),
+    emailChanged: existing.email !== updated.email,
+  },
+});
+
+return ok(publicUser(updated));
 });
 
 // DELETE /admin/users/{id}
@@ -367,8 +408,17 @@ export const deleteHandler = route(["admin"], async (event, currentUser) => {
     return notFound("Employee not found.");
   }
 
-  return ok({
-    message: "Employee account permanently deleted.",
-    id,
-  });
+ await writeAuditLog(db, {
+  actor: currentUser,
+  action: "employee.deleted",
+  entityType: "employee",
+  entityId: id,
+  before: auditUser(existing),
+  after: null,
+});
+
+return ok({
+  message: "Employee account permanently deleted.",
+  id,
+});
 });

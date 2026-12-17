@@ -1,0 +1,59 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FinDesk Backend API
+
+Parameters:
+  MongoUri:
+    Type: String
+    NoEcho: true
+  JwtSecret:
+    Type: String
+    NoEcho: true
+  DbName:
+    Type: String
+    Default: findesk
+  CorsOrigins:
+    Type: String
+    Default: http://localhost:3000
+  FrontendUrl:
+    Type: String
+    Default: http://localhost:3000
+
+Globals:
+  Function:
+    Runtime: nodejs26.x
+    Timeout: 30
+    MemorySize: 512
+    Environment:
+      Variables:
+        MONGO_URI: !Ref MongoUri
+        JWT_SECRET: !Ref JwtSecret
+        DB_NAME: !Ref DbName
+        CORS_ORIGINS: !Ref CorsOrigins
+        FRONTEND_URL: !Ref FrontendUrl
+        NODE_ENV: production
+
+Resources:
+  FinDeskApi:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: findesk-api
+      CodeUri: .
+      Handler: src/server.handler
+      Events:
+        Root:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: ANY
+        Proxy:
+          Type: HttpApi
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+
+Outputs:
+  ApiUrl:
+    Description: FinDesk API URL
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"

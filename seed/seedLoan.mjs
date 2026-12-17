@@ -26,15 +26,29 @@ function makeLoans(count) {
     reviewNote: "",
   }));
 }
-
 const db = await getDb();
 const loans = db.collection("loans");
-await loans.deleteMany({});
-await loans.insertMany(makeLoans(1000));
 
 await loans.createIndex({ loanId: 1 }, { unique: true });
+
+const documents = makeLoans(1000);
+
+const result = await loans.bulkWrite(
+  documents.map((loan) => ({
+    updateOne: {
+      filter: { loanId: loan.loanId },
+      update: { $setOnInsert: loan },
+      upsert: true
+    }
+  })),
+  { ordered: false }
+);
+
 await loans.createIndex({ source: 1, date: -1 });
 await loans.createIndex({ status: 1 });
 
-console.log("loans saved:", await loans.countDocuments(), "| live:", await loans.countDocuments({ source: "live" }));
+console.log("New loans inserted:", result.upsertedCount);
+console.log("Total loans:", await loans.countDocuments());
+console.log("Live loans:", await loans.countDocuments({ source: "live" }));
+
 await closeDb();

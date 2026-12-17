@@ -4,6 +4,7 @@ import { getDb } from "../../shared/db.mjs";
 import { ok, badRequest } from "../../shared/response.mjs";
 import { readJsonBody } from "../../shared/request.mjs";
 import { ROLE_MODULES } from "../../shared/rbac.mjs";
+import { writeAuditLog } from "../../shared/audit.mjs";
 
 const MANAGED_ROLES = Object.keys(ROLE_MODULES);
 
@@ -33,8 +34,8 @@ export const listHandler = route(["admin"], async () => {
 });
 
 // PATCH /admin/permissions/:role
-export const updateHandler = route(["admin"], async (event) => {
-  const role = event.pathParameters?.role;
+export const updateHandler = route(["admin"], async (event, currentUser) => {
+    const role = event.pathParameters?.role;
 
   if (!MANAGED_ROLES.includes(role)) {
     return badRequest("Invalid or protected role.");
@@ -52,9 +53,12 @@ export const updateHandler = route(["admin"], async (event) => {
 
   const now = new Date().toISOString();
 
-  const db = await getDb();
+const db = await getDb();
+const permissions = db.collection("role_permissions");
 
-  await db.collection("role_permissions").updateOne(
+const existing = await permissions.findOne({ role });
+
+await permissions.updateOne(
     { role },
     {
       $set: {
@@ -69,6 +73,19 @@ export const updateHandler = route(["admin"], async (event) => {
     },
     { upsert: true }
   );
+
+  await writeAuditLog(db, {
+  actor: currentUser,
+  action: "role_permission.updated",
+  entityType: "role_permission",
+  entityId: role,
+  before: {
+    enabled: existing?.enabled !== false,
+  },
+  after: {
+    enabled: body.enabled,
+  },
+});
 
   return ok({
     role,

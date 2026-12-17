@@ -4,6 +4,7 @@ import { getDb } from "../../shared/db.mjs";
 import { readJsonBody } from "../../shared/request.mjs";
 import { toLoanRow } from "../../shared/rows.mjs";
 import { LOAN_STATUSES, MAX_NOTE_LENGTH } from "../../shared/constants.mjs";
+import { writeAuditLog } from "../../shared/audit.mjs";
 
 export const handler = route(["admin"], async (event, user) => {
   const loanId = event.pathParameters?.loanId;
@@ -29,11 +30,37 @@ export const handler = route(["admin"], async (event, user) => {
   };
   if (reviewNote !== undefined) changes.reviewNote = reviewNote.trim();
 
-  const db = await getDb();
-  const updated = await db
-    .collection("loans")
-    .findOneAndUpdate({ loanId }, { $set: changes }, { returnDocument: "after" });
+ const db = await getDb();
+const loans = db.collection("loans");
 
-  if (!updated) return notFound("Loan not found.");
-  return ok(toLoanRow(updated));
+const existing = await loans.findOne(
+  { loanId },
+  { projection: { _id: 0, loanId: 1, status: 1 } }
+);
+
+if (!existing) return notFound("Loan not found.");
+
+const updated = await loans.findOneAndUpdate(
+  { loanId },
+  { $set: changes },
+  { returnDocument: "after" }
+);
+
+if (!updated) return notFound("Loan not found.");
+
+await writeAuditLog(db, {
+  actor: user,
+  action: "loan.status_updated",
+  entityType: "loan",
+  entityId: loanId,
+  before: {
+    status: existing.status ?? null,
+  },
+  after: {
+    status,
+    reviewNoteChanged: reviewNote !== undefined,
+  },
+});
+
+return ok(toLoanRow(updated));
 });

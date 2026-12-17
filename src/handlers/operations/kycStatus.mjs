@@ -4,6 +4,7 @@ import { getDb } from "../../shared/db.mjs";
 import { readJsonBody } from "../../shared/request.mjs";
 import { toKycRow } from "../../shared/rows.mjs";
 import { KYC_STATUSES, MAX_NOTE_LENGTH } from "../../shared/constants.mjs";
+import { writeAuditLog } from "../../shared/audit.mjs";
 
 export const handler = route(["admin", "operations"], async (event, user) => {
   const id = event.pathParameters?.id;
@@ -29,11 +30,37 @@ export const handler = route(["admin", "operations"], async (event, user) => {
   };
   if (reviewNote !== undefined) changes.reviewNote = reviewNote.trim();
 
-  const db = await getDb();
-  const updated = await db
-    .collection("kyc")
-    .findOneAndUpdate({ id }, { $set: changes }, { returnDocument: "after" });
+const db = await getDb();
+const kyc = db.collection("kyc");
 
-  if (!updated) return notFound("KYC record not found.");
-  return ok(toKycRow(updated));
+const existing = await kyc.findOne(
+  { id },
+  { projection: { _id: 0, id: 1, kycStatus: 1 } }
+);
+
+if (!existing) return notFound("KYC record not found.");
+
+const updated = await kyc.findOneAndUpdate(
+  { id },
+  { $set: changes },
+  { returnDocument: "after" }
+);
+
+if (!updated) return notFound("KYC record not found.");
+
+await writeAuditLog(db, {
+  actor: user,
+  action: "kyc.status_updated",
+  entityType: "kyc",
+  entityId: id,
+  before: {
+    kycStatus: existing.kycStatus ?? null,
+  },
+  after: {
+    kycStatus,
+    reviewNoteChanged: reviewNote !== undefined,
+  },
+});
+
+return ok(toKycRow(updated));
 });

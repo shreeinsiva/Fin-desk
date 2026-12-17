@@ -15,15 +15,28 @@ function makeMarketingUsers(count) {
     };
   });
 }
-
 const db = await getDb();
 const users = db.collection("marketing_users");
-await users.deleteMany({});
-await users.insertMany(makeMarketingUsers(1000));
 
 await users.createIndex({ id: 1 }, { unique: true });
+
+const documents = makeMarketingUsers(1000);
+
+const result = await users.bulkWrite(
+  documents.map((user) => ({
+    updateOne: {
+      filter: { id: user.id },
+      update: { $setOnInsert: user },
+      upsert: true
+    }
+  })),
+  { ordered: false }
+);
+
 await users.createIndex({ joinedDate: -1 });
 await users.createIndex({ channel: 1 });
 
-console.log("marketing users saved:", await users.countDocuments());
+console.log("New marketing users:", result.upsertedCount);
+console.log("Total marketing users:", await users.countDocuments());
+
 await closeDb();

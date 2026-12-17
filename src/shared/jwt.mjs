@@ -11,7 +11,11 @@ function getSecret() {                        // not exported = private to this 
 
 export function signSessionToken(user) {      // called by login after the password is correct
   const token = jwt.sign(
-    { role: user.role, name: user.name },     // payload: only non-sensitive facts
+   {
+  role: user.role,
+  name: user.name,
+  passwordVersion: Number(user.passwordVersion ?? 0),
+},                                             // payload: only non-sensitive facts
     getSecret(),                              // the signing secret
     {
       algorithm: "HS256",                     // signing method (we pin it, never trust the token's own claim)

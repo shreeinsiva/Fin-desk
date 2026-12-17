@@ -44,7 +44,8 @@ const user = await db.collection("users").findOne(
     name: 1,
     role: 1,
     passwordHash: 1,
-    status: 1
+    status: 1,
+    passwordVersion: 1
   }
 }
 );    

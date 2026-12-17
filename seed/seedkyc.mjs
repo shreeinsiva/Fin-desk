@@ -25,11 +25,25 @@ function makeKyc(count) {
 
 const db = await getDb();
 const kyc = db.collection("kyc");
-await kyc.deleteMany({});
-await kyc.insertMany(makeKyc(1000));
 
 await kyc.createIndex({ id: 1 }, { unique: true });
+
+const documents = makeKyc(1000);
+
+const result = await kyc.bulkWrite(
+  documents.map((record) => ({
+    updateOne: {
+      filter: { id: record.id },
+      update: { $setOnInsert: record },
+      upsert: true
+    }
+  })),
+  { ordered: false }
+);
+
 await kyc.createIndex({ kycStatus: 1 });
 
-console.log("kyc saved:", await kyc.countDocuments());
+console.log("New KYC records:", result.upsertedCount);
+console.log("Total KYC records:", await kyc.countDocuments());
+
 await closeDb();

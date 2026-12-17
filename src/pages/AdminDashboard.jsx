@@ -6,6 +6,7 @@ import MarketingTable from '../components/tables/MarketingTable.jsx';
 import OperationsTable from '../components/tables/OperationsTable.jsx';
 import AdminUsers from './AdminUsers.jsx';
 import AdminPermissions from './AdminPermissions.jsx';
+import AuditLogs from './AuditLogs.jsx';
 
 const TABS = [
   {
@@ -37,6 +38,11 @@ const TABS = [
   id: 'permissions',
   label: 'Permissions',
   description: 'Control Marketing, Finance and Operations module access.',
+},
+{
+  id: 'audit',
+  label: 'Audit Logs',
+  description: 'Track employee, permission, loan and KYC changes.',
 },
 ];
 
@@ -103,6 +109,7 @@ export default function AdminDashboard() {
         {activeTab === 'operations' && <OperationsTable />}
         {activeTab === 'employees' && <AdminUsers />}
         {activeTab === 'permissions' && <AdminPermissions />}
+        {activeTab === 'audit' && <AuditLogs />}
       </div>
     </Layout>
   );

@@ -9,6 +9,8 @@ import LoginPage from './pages/LoginPage.jsx';
 import MarketingPage from './pages/MarketingPage.jsx';
 import OperationsPage from './pages/OperationsPage.jsx';
 import { ROLE_DEFAULT_ROUTE } from './utils/roles.js';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import ResetPasswordPage from './pages/resetpasswordpage.jsx';
 
 function HomeRedirect() {
   const { isAuthenticated, session } = useAuth();
@@ -35,6 +37,15 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route
+  path="/forgot-password"
+  element={<ForgotPasswordPage />}
+/>
+
+<Route
+  path="/reset-password"
+  element={<ResetPasswordPage />}
+/>
 
             <Route
               path="/admin"

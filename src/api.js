@@ -946,3 +946,53 @@ export async function updateAdminRolePermission(role, { enabled }) {
     }
   );
 }
+/**
+ * GET /admin/audit-logs
+ */
+export async function getAdminAuditLogs({
+  page = 1,
+  limit = 10,
+  search = '',
+  signal,
+} = {}) {
+  return request('/admin/audit-logs', {
+    method: 'GET',
+    query: {
+      page,
+      limit,
+      search: search.trim() || undefined,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    },
+    signal,
+  });
+}
+/**
+ * POST /auth/forgot-password
+ * Requests a local password-reset link.
+ */
+export async function requestPasswordReset(email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+
+  if (!normalizedEmail) {
+    throw new ApiError('Please enter your registered email.', 400);
+  }
+
+  return request('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: normalizedEmail },
+    requireAuth: false,
+  });
+}
+
+/**
+ * POST /auth/reset-password
+ * Sets a new password using the reset token.
+ */
+export async function submitPasswordReset({ token, password }) {
+  return request('/auth/reset-password', {
+    method: 'POST',
+    body: { token, password },
+    requireAuth: false,
+  });
+}

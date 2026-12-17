@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { AlertCircle, ArrowUpRight, Eye, EyeOff, Landmark, Lock } from 'lucide-react';
 import { MOCK_ACCOUNTS, USE_MOCK } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -284,6 +284,14 @@ export default function LoginPage() {
                     </button>
                   </div>
                 </div>
+                <div className="flex justify-end -mt-2">
+  <Link
+    to="/forgot-password"
+    className="text-sm font-medium text-emerald-800 hover:text-emerald-950 hover:underline"
+  >
+    Forgot password?
+  </Link>
+</div>
 
                 <button
                   type="submit"

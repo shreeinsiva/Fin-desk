@@ -9,7 +9,7 @@ export const USE_MOCK = false;
 const API_BASE_URL = (
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
   (typeof import.meta !== 'undefined' && import.meta.env?.DEV
-    ? 'http://localhost:4000'
+    ? 'https://ceadx3zvg8.execute-api.ap-south-1.amazonaws.com'
     : '')
 ).replace(/\/+$/, '');
 
